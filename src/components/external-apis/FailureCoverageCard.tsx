@@ -16,13 +16,13 @@ const SOURCES: Source[] = [
   {
     key: "ai",
     name: "AI service",
-    covers: "Every call to an integrated vendor, whichever HTTP library makes it (httpx, requests, urllib): OpenRouter, Sarvam, fal.ai, RunPod, Serper, Mathpix, Pexels, Pixabay and the rest. Failures are always recorded; successes only while automatic recording is on.",
+    covers: "Every call to an integrated vendor, whichever HTTP library makes it (httpx, requests, urllib): OpenRouter, Sarvam, Plivo TTS (the tutor's voice), fal.ai, RunPod, Serper, Mathpix, Pexels, Pixabay and the rest. Failures are always recorded; successes only while automatic recording is on.",
     gaps: "Streaming sockets (the tutor's live speech) record only what the code reports.",
   },
   {
     key: "voice_bot",
     name: "Voice bot (AI calling)",
-    covers: "Every vendor the bot uses: Sarvam, Navana, Smallest, Rumik, Deepgram, Google, Bedrock, OpenRouter and Edge. HTTP errors and connection failures, any error a speech or LLM service raises mid-call, key refusals and voice previews.",
+    covers: "Every vendor the bot uses: Sarvam, Plivo TTS, Navana, Smallest, Rumik, Deepgram, Google, Bedrock, OpenRouter and Edge. HTTP errors and connection failures, any error a speech or LLM service raises mid-call, key refusals and voice previews.",
     gaps: "Copied in every 30 seconds from the bot's last 200 failures; a burst bigger than that between two checks loses the oldest.",
   },
   {

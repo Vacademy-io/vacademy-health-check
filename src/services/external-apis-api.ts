@@ -26,7 +26,7 @@ const ROUTE_MAP_SQL = `(SELECT (setting_value #>> '{}')::jsonb FROM ai_platform_
 const vendorSql = (t = "") => `coalesce(
     nullif(${t}provider, ''),
     nullif(${t}router, ''),
-    CASE WHEN ${t}model_id ~* '^((sarvam|smallest|navana|elevenlabs|rumik|deepgram|edge)([:-]|$)|google:)'
+    CASE WHEN ${t}model_id ~* '^((sarvam|smallest|plivo|navana|elevenlabs|rumik|deepgram|edge)([:-]|$)|google:)'
          THEN lower(substring(${t}model_id from '^[A-Za-z]+')) END,
     CASE WHEN ${t}model_id IS NOT NULL AND ${t}prompt_tokens + ${t}completion_tokens > 0 THEN 'likely:' ||
       CASE WHEN ${t}byo_key THEN 'openrouter'

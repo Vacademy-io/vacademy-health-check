@@ -43,6 +43,8 @@ export const VENDOR_LOG_NAMES: Record<string, string[]> = {
   "OpenAI, Gemini (sound catalog)": ["api.openai.com", "generativelanguage.googleapis.com"],
   Sarvam: ["api.sarvam.ai"],
   "Smallest.ai": ["api.smallest.ai", "waves-api.smallest.ai"],
+  // Same host as Plivo telephony (admin-core); TTS failures come from ai and voice-bot.
+  "Plivo TTS (Koyal)": ["api.plivo.com"],
   "fal.ai": ["queue.fal.run", "fal.run"],
   RunPod: ["api.runpod.ai"],
   Spatius: ["console.spatius.ai"],
@@ -61,6 +63,7 @@ export const EXTERNAL_VENDORS: ExternalVendor[] = [
 
   // Voice and media generation
   { name: "Sarvam", category: "Voice & media", services: "ai, voice-bot", keyConfig: "SARVAM_API_KEY", capture: "unverified", billing: "unverified" },
+  { name: "Plivo TTS (Koyal)", category: "Voice & media", services: "ai, voice-bot", keyConfig: "PLIVO_TTS_AUTH_ID, PLIVO_TTS_AUTH_TOKEN", capture: "partial", store: "ai_usage_event (tutor lines, model plivo:koyal-v1), external_api_call_log (failures)", billing: "unverified" },
   { name: "Smallest.ai", category: "Voice & media", services: "ai, voice-bot", keyConfig: "SMALLEST_API_KEY", capture: "unverified", billing: "unverified" },
   { name: "Google Cloud TTS / STT", category: "Voice & media", services: "ai, voice-bot", keyConfig: "GOOGLE_APPLICATION_CREDENTIALS_JSON", capture: "unverified", billing: "unverified" },
   { name: "Deepgram, Navana, Rumik, Bedrock", category: "Voice & media", services: "voice-bot", keyConfig: "voice_bot_service/app/config.py", capture: "partial", store: "ai_call_result (per call, not per vendor request)", billing: "unverified" },
