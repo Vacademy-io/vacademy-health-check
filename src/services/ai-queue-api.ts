@@ -166,3 +166,41 @@ export function useUpdateCallLimits() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "ai-queue"] }),
   });
 }
+
+/** AI_CALLING_SETTING.data as stored; a field missing from `data` takes its default. */
+export interface AiCallingSettingsView {
+  instituteId: string;
+  data: Record<string, unknown>;
+  /** Providers this server can place calls with. */
+  providers: string[];
+  assignmentModes: string[];
+  builtInDispositions: string[];
+}
+
+export function useAiCallingSettings(instituteId: string | null) {
+  return useQuery({
+    queryKey: ["super-admin", "ai-queue", "ai-calling-settings", instituteId],
+    queryFn: async () => {
+      const { data } = await api.get(`${QUEUE}/ai-calling-settings/${instituteId}`);
+      return data as AiCallingSettingsView;
+    },
+    enabled: !!instituteId,
+    // A refetch would reset a half-edited form; it reloads after each save instead.
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Send only the fields that changed. Each replaces that one field on the server; a null
+ * removes it so its default applies. Nothing else in the setting is written.
+ */
+export function useUpdateAiCallingSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ instituteId, changes }: { instituteId: string; changes: Record<string, unknown> }) => {
+      const { data } = await api.put(`${QUEUE}/ai-calling-settings/${instituteId}`, { changes });
+      return data as AiCallingSettingsView;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "ai-queue"] }),
+  });
+}
