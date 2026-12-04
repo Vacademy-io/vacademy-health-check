@@ -14,6 +14,7 @@ const PerfPage = lazy(() => import("@/pages/PerfPage"));
 const UsagePage = lazy(() => import("@/pages/UsagePage"));
 const AiSettingsPage = lazy(() => import("@/pages/AiSettingsPage"));
 const ProductsPage = lazy(() => import("@/pages/ProductsPage"));
+const CouponsPage = lazy(() => import("@/pages/CouponsPage"));
 const ModelDefaultsPage = lazy(() => import("@/pages/ModelDefaultsPage"));
 const LlmKeysPage = lazy(() => import("@/pages/LlmKeysPage"));
 const MeteringPage = lazy(() => import("@/pages/MeteringPage"));
@@ -89,6 +90,7 @@ function App() {
           <Route path="usage" element={<UsagePage />} />
           <Route path="ai-settings" element={<AiSettingsPage />} />
           <Route path="products" element={<ProductsPage />} />
+          <Route path="coupons" element={<CouponsPage />} />
           <Route path="model-defaults" element={<ModelDefaultsPage />} />
           <Route path="llm-keys" element={<LlmKeysPage />} />
           <Route path="metering" element={<MeteringPage />} />

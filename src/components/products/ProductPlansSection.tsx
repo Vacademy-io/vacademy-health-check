@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ProductPlan } from "@/services/products-api";
-import { MAX_PLANS, plansProblem } from "./plans";
+import { MAX_PLANS, MAX_SETUP_FEE, plansProblem } from "./plans";
 
 /**
  * The paid plans a product's website shows: price, credits and users per plan, how long a plan lasts
@@ -16,6 +16,7 @@ export function ProductPlansSection({
   plans,
   months,
   extra,
+  setupFee,
   onChange,
   saveRow,
 }: {
@@ -23,14 +24,20 @@ export function ProductPlansSection({
   plans: ProductPlan[] | null | undefined;
   months: number | null | undefined;
   extra: number | null | undefined;
-  onChange: (patch: { plans?: ProductPlan[]; plan_validity_months?: number | null; extra_credit_price_inr?: number | null }) => void;
+  setupFee: number | null | undefined;
+  onChange: (patch: {
+    plans?: ProductPlan[];
+    plan_validity_months?: number | null;
+    extra_credit_price_inr?: number | null;
+    setup_fee_inr?: number | null;
+  }) => void;
   saveRow: ReactNode;
 }) {
   const list = plans ?? [];
   const setPlan = (i: number, patch: Partial<ProductPlan>) =>
     onChange({ plans: list.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
   const num = (v: string) => (v === "" ? Number.NaN : Number(v));
-  const problem = plansProblem(list, months, extra);
+  const problem = plansProblem(list, months, extra, setupFee);
 
   return (
     <section className="space-y-3">
@@ -126,6 +133,23 @@ export function ProductPlansSection({
           />
           <p className="text-xs text-muted-foreground">
             What the website says one more credit costs. Recharge prices themselves are the credit packs below.
+          </p>
+        </div>
+        <div className="space-y-1.5 md:col-span-2">
+          <Label htmlFor="plan-setup-fee">One-time setup and support charge (₹, before GST)</Label>
+          <Input
+            id="plan-setup-fee"
+            className="max-w-[12rem]"
+            type="number"
+            min={0}
+            max={MAX_SETUP_FEE}
+            step={1}
+            value={setupFee ?? ""}
+            onChange={(e) => onChange({ setup_fee_inr: e.target.value === "" ? null : Number(e.target.value) })}
+          />
+          <p className="text-xs text-muted-foreground">
+            Added once to a new customer's first payment: training, mobile app setup and a week of dedicated support.
+            0 or empty = no setup charge.
           </p>
         </div>
       </div>

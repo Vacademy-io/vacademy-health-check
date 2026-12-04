@@ -12,13 +12,16 @@ const PLAN_KEY = /^[a-z0-9-]{1,30}$/;
 export const MAX_PLANS = 6;
 const MAX_NUMBER = 10_000_000;
 
+export const MAX_SETUP_FEE = 1_000_000;
+
 const whole = (n: number, min: number) => Number.isInteger(n) && n >= min && n <= MAX_NUMBER;
 
 /** Why the plans cannot be saved, or null. Same rules as the server. */
 export function plansProblem(
   plans: ProductPlan[] | null | undefined,
   months: number | null | undefined,
-  extra: number | null | undefined
+  extra: number | null | undefined,
+  setupFee?: number | null
 ): string | null {
   const list = plans ?? [];
   if (list.length > MAX_PLANS) return `At most ${MAX_PLANS} plans.`;
@@ -35,5 +38,7 @@ export function plansProblem(
   if (months != null && !(Number.isInteger(months) && months >= 1 && months <= 60))
     return "Plan validity must be 1 to 60 months.";
   if (extra != null && !(extra >= 0 && extra <= 1000)) return "Extra credit price must be 0 to 1000.";
+  if (setupFee != null && !(Number.isInteger(setupFee) && setupFee >= 0 && setupFee <= MAX_SETUP_FEE))
+    return "Setup charge must be a whole number of rupees from 0 to 10,00,000.";
   return null;
 }

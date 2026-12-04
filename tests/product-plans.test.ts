@@ -20,3 +20,12 @@ test("bad plans say why", () => {
   assert.match(plansProblem([starter], 0, 1) ?? "", /months/);
   assert.match(plansProblem([starter], 12, -1) ?? "", /Extra credit/);
 });
+
+test("the setup charge is 0 to 10,00,000 whole rupees", () => {
+  assert.equal(plansProblem([starter], 12, 1, null), null);
+  assert.equal(plansProblem([starter], 12, 1, 0), null);
+  assert.equal(plansProblem([starter], 12, 1, 1_000_000), null);
+  assert.match(plansProblem([starter], 12, 1, 1_000_001) ?? "", /Setup charge/);
+  assert.match(plansProblem([starter], 12, 1, -1) ?? "", /Setup charge/);
+  assert.match(plansProblem([starter], 12, 1, 99.5) ?? "", /Setup charge/);
+});

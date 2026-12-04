@@ -55,11 +55,12 @@ function ProductCard({ product }: { product: ProductConfig }) {
   });
   const dirty = JSON.stringify(form) !== JSON.stringify(product);
   const creditsValid = signupCreditsValid(form.demo_credits, product.demo_credits);
-  const plansValid = plansProblem(form.plans, form.plan_validity_months, form.extra_credit_price_inr) === null;
+  const plansValid = plansProblem(form.plans, form.plan_validity_months, form.extra_credit_price_inr, form.setup_fee_inr) === null;
   const shortLinksValid = shortLinksProblem(form.short_links) === null;
 
+  // Cleared after being set means "no setup charge"; an empty field alone would be kept by the server.
   const save = () =>
-    update.mutate(form, {
+    update.mutate(form.setup_fee_inr == null && product.setup_fee_inr != null ? { ...form, setup_fee_inr: 0 } : form, {
       onSuccess: () => setStatus({ kind: "saved", text: "Saved. Every service picks it up within a minute." }),
       onError: (error) => setStatus({ kind: "error", text: errorText(error) }),
     });
@@ -159,6 +160,7 @@ function ProductCard({ product }: { product: ProductConfig }) {
                 plans={form.plans}
                 months={form.plan_validity_months}
                 extra={form.extra_credit_price_inr}
+                setupFee={form.setup_fee_inr}
                 onChange={(patch) => {
                   setForm((f) => ({ ...f, ...patch }));
                   setStatus(null);

@@ -30,6 +30,8 @@ export interface ProductConfig {
   plan_validity_months?: number | null;
   /** What one extra credit costs after a plan's credits are used, in rupees (shown on the website). */
   extra_credit_price_inr?: number | null;
+  /** Rupees before GST, charged once on a workspace's first payment. Empty or 0 = none. */
+  setup_fee_inr?: number | null;
   /** Short links on the product's website (<website>/<code>), each with a source and campaign. */
   short_links?: ProductShortLink[] | null;
   updated_by: string | null;
