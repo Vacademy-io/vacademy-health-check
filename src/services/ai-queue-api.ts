@@ -1,11 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import { API_PREFIXES } from "@/lib/constants";
 
 /**
  * Fields come back camelCase here, unlike the rest of the super-admin surface.
  */
-const OVERVIEW = `${API_PREFIXES.ADMIN_CORE}/ai-queue/overview`;
+const QUEUE = `${API_PREFIXES.ADMIN_CORE}/ai-queue`;
+const OVERVIEW = `${QUEUE}/overview`;
 
 export interface QueueBox {
   slug: string | null;
@@ -22,8 +23,8 @@ export interface QueueCapacity {
   vacademyAiInFlight: number | null;
   aavtaarCapacity: number | null;
   aavtaarInFlight: number | null;
-  /** When false nothing is throttling — the queue drains as fast as the boxes allow. */
-  capacityEnabled: boolean | null;
+  /** When true nothing is throttling — the queue drains as fast as the boxes allow. */
+  concurrencyLimitBypassed: boolean | null;
   totalQueued: number | null;
   lanesWithWork: number | null;
   dynamicLaneCapacity: number | null;
@@ -83,5 +84,85 @@ export function useQueueSnapshot(limit: number, instituteId?: string, refreshMs 
     },
     refetchInterval: refreshMs,
     refetchOnWindowFocus: true,
+  });
+}
+
+/** One institute's lane: its simultaneous-call override and what is actually enforced. */
+export interface LaneDetail {
+  instituteId: string | null;
+  instituteName: string | null;
+  /** Null = no override; the institute gets the automatic share of the fleet. */
+  maxConcurrent: number | null;
+  effectiveMaxConcurrent: number | null;
+  weight: number | null;
+  paused: boolean | null;
+  queued: number | null;
+  inFlight: number | null;
+}
+
+/** An institute's daily AI-call caps and how much of the institute cap the last 24h used. */
+export interface CallLimits {
+  instituteId: string;
+  /** The provider the cap counts dials on. */
+  provider: string | null;
+  /** As stored; 0 = no override, the server default applies. */
+  maxCallsPerDay: number;
+  serverDefaultMaxCallsPerDay: number;
+  /** The cap actually enforced; 0 = no cap. */
+  effectiveMaxCallsPerDay: number;
+  maxCallsPerDayPerLead: number;
+  /** Dials in the last 24h, failed and unanswered included: the window rolls, it is not a calendar day. */
+  placedLast24h: number;
+  capReached: boolean;
+  /** When capped: when the next dial may go out. */
+  nextSlotFreesAt: string | null;
+}
+
+export function useLane(instituteId: string | null) {
+  return useQuery({
+    queryKey: ["super-admin", "ai-queue", "lane", instituteId],
+    queryFn: async () => {
+      const { data } = await api.get(`${QUEUE}/lanes/${instituteId}`);
+      return data as LaneDetail;
+    },
+    enabled: !!instituteId,
+  });
+}
+
+/** Null `maxConcurrent` clears the override and returns the institute to the automatic share. */
+export function useSetLaneLimit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ instituteId, maxConcurrent }: { instituteId: string; maxConcurrent: number | null }) => {
+      const { data } = await api.put(`${QUEUE}/lanes/${instituteId}`, { maxConcurrent });
+      return data as LaneDetail;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "ai-queue"] }),
+  });
+}
+
+export function useCallLimits(instituteId: string | null) {
+  return useQuery({
+    queryKey: ["super-admin", "ai-queue", "call-limits", instituteId],
+    queryFn: async () => {
+      const { data } = await api.get(`${QUEUE}/call-limits/${instituteId}`);
+      return data as CallLimits;
+    },
+    enabled: !!instituteId,
+    refetchInterval: 60_000,
+  });
+}
+
+/** Send only the fields to change. `maxCallsPerDay: 0` returns the institute to the server default. */
+export function useUpdateCallLimits() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ instituteId, ...body }: {
+      instituteId: string; maxCallsPerDay?: number; maxCallsPerDayPerLead?: number;
+    }) => {
+      const { data } = await api.put(`${QUEUE}/call-limits/${instituteId}`, body);
+      return data as CallLimits;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "ai-queue"] }),
   });
 }
