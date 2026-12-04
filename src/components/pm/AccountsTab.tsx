@@ -336,6 +336,7 @@ export function AccountsTab({ filters, onFiltersChange, onOpenAccount }: Props) 
                       <td className="max-w-[17rem] px-2 py-2.5">
                         <p className="truncate font-medium">{a.name}</p>
                         <p className="truncate text-xs text-muted-foreground">{a.email || a.subdomain || a.id}</p>
+                        {a.phone && <p className="truncate text-xs text-muted-foreground">{a.phone}</p>}
                         <p className="text-xs text-muted-foreground">Registered {formatDay(a.createdAt)}</p>
                       </td>
                       <td className="px-2 py-2.5">

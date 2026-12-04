@@ -11,13 +11,15 @@ import {
   FEATURE_SQL,
   featureAdoption,
   isReadOnlySql,
+  INSTITUTE_PHONE_SQL,
+  ADMIN_CONTACT_SQL,
   PRODUCT_SQL,
   signupsByWeek,
   STAFF_SQL,
   toolLabel,
   type Signals,
 } from "../src/lib/pm-insights.ts";
-import { buildAccounts, type AccountRow } from "../src/lib/pm-view.ts";
+import { accountsCsv, buildAccounts, filterAccounts, trialsCsv, type AccountRow } from "../src/lib/pm-view.ts";
 import { emptyRecord, sanitizeRecord, type PmRecord } from "../src/lib/pm-record.ts";
 import type { InstituteListItemDTO } from "../src/types/api.ts";
 import type { Subscription } from "../src/types/plans.ts";
@@ -154,4 +156,28 @@ test("lost reason is kept by the sanitizer and unknown values are dropped", () =
 test("AI tool names read as words", () => {
   assert.equal(toolLabel("CONTENT_GENERATION"), "Content generation");
   assert.equal(toolLabel(""), "Unknown");
+});
+
+test("contact queries are read-only", () => {
+  assert.ok(isReadOnlySql(INSTITUTE_PHONE_SQL));
+  assert.ok(isReadOnlySql(ADMIN_CONTACT_SQL));
+});
+
+test("phone: the institute's number first, else the sign-up admin's; both show in the exports", () => {
+  const rows = buildAccounts(
+    [inst("own"), inst("admin"), inst("none")],
+    [], [], new Map(), new Map(), TODAY,
+    {
+      contacts: new Map([
+        ["own", { phone: "+91 98765 43210", adminName: "Asha", adminEmail: "asha@x.com", adminPhone: "+91 90000 00000" }],
+        ["admin", { phone: "", adminName: "Ravi", adminEmail: "ravi@x.com", adminPhone: "+91 91111 11111" }],
+      ]),
+    }
+  );
+  assert.deepEqual(rows.map((a) => [a.id, a.phone, a.adminName]), [["own", "+91 98765 43210", "Asha"], ["admin", "+91 91111 11111", "Ravi"], ["none", "", ""]]);
+  const csv = accountsCsv(rows);
+  assert.match(csv.split("\n")[0], /Phone,Signed up by,Sign-up email/);
+  assert.match(csv, /\+91 98765 43210,Asha,asha@x.com/);
+  assert.match(trialsCsv(rows), /\+91 91111 11111,Ravi,ravi@x.com/);
+  assert.deepEqual(filterAccounts(rows, [], "91111").map((a) => a.id), ["admin"]);
 });

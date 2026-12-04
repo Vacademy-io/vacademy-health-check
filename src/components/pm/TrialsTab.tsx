@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MessageSquarePlus } from "lucide-react";
+import { Download, MessageSquarePlus, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,10 +7,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/plans";
 import { FOLLOW_UP_LABEL } from "@/lib/pm-record";
-import { daysBetween, productName, TRIAL_STAGE_LABEL, type AccountRow, type TrialFilter, type TrialStage } from "@/lib/pm-view";
+import { daysBetween, productName, TRIAL_STAGE_LABEL, trialsCsv, type AccountRow, type TrialFilter, type TrialStage } from "@/lib/pm-view";
+import { phoneDigits } from "@/lib/pm-record";
 import { FollowUpDialog } from "./FollowUpDialog";
 import { Pager, usePaged } from "./Pager";
-import { usePmData } from "./use-pm-data";
+import { downloadText, usePmData } from "./use-pm-data";
 
 const STAGES: TrialStage[] = ["NOT_LOGGED_IN", "SETTING_UP", "BUILDING", "ACTIVE", "EXPIRED", "CONVERTED"];
 const STAGE_TONE: Record<TrialStage, string> = {
@@ -49,7 +50,7 @@ export function TrialsTab({ onOpenAccount, stage, onStageChange }: { onOpenAccou
   const matches = (t: AccountRow) =>
     stage === "ALL" ||
     (stage === "ENDING" ? !t.paid && t.trial!.daysLeft !== null && t.trial!.daysLeft >= 0 && t.trial!.daysLeft <= 3 : stage === "DUE" ? !!t.record?.nextFollowUp && (daysBetween(today, t.record.nextFollowUp) ?? 1) <= 0 : t.trialStage === stage);
-  const filtered = trials.filter((t) => matches(t) && (!q || `${t.name} ${t.email} ${t.trial?.contact ?? ""} ${t.subdomain}`.toLowerCase().includes(q)));
+  const filtered = trials.filter((t) => matches(t) && (!q || `${t.name} ${t.email} ${t.phone} ${t.adminName} ${t.trial?.contact ?? ""} ${t.subdomain}`.toLowerCase().includes(q)));
   const paged = usePaged(filtered, 15, `${stage}|${q}`);
 
   return (
@@ -73,7 +74,10 @@ export function TrialsTab({ onOpenAccount, stage, onStageChange }: { onOpenAccou
             {TRIAL_STAGE_LABEL[s]} {counts[s]}
           </button>
         ))}
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search institute or contact…" className="ml-auto h-8 w-60" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search institute, contact or phone…" className="ml-auto h-8 w-60" />
+        <Button variant="outline" size="sm" className="h-8" onClick={() => downloadText(`trial-accounts-${today}.csv`, trialsCsv(filtered))} disabled={!filtered.length}>
+          <Download className="mr-1.5 h-4 w-4" /> Export
+        </Button>
       </div>
 
       <Card>
@@ -107,6 +111,11 @@ export function TrialsTab({ onOpenAccount, stage, onStageChange }: { onOpenAccou
                       <td className="max-w-[15rem] px-4 py-2.5">
                         <p className="truncate font-medium">{a.name}</p>
                         <p className="truncate text-xs text-muted-foreground">{t.contact || a.email || a.subdomain || "—"}</p>
+                        {a.phone && (
+                          <a href={`tel:+${phoneDigits(a.phone)}`} onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                            <Phone className="h-3 w-3" /> {a.phone}
+                          </a>
+                        )}
                         <p className="text-xs text-muted-foreground">Registered {formatDay(a.createdAt)}</p>
                       </td>
                       <td className="px-3 py-2.5">
