@@ -13,6 +13,7 @@ import { RolesNavTab } from "@/components/institute-modules/RolesNavTab";
 import { PreviewTab } from "@/components/institute-modules/PreviewTab";
 import { HistoryTab } from "@/components/institute-modules/HistoryTab";
 import { LimitsTab } from "@/components/institute-limits/LimitsTab";
+import { AiCallingTab } from "@/components/institute-ai-calling/AiCallingTab";
 import { InstitutePlanTab } from "@/components/plans/InstitutePlanTab";
 import { StorageAllowanceTab } from "@/components/storage-allowance/StorageAllowanceTab";
 import { ContentLibraryTab } from "@/components/institute-content-library/ContentLibraryTab";
@@ -137,6 +138,7 @@ export default function InstituteDetailPage() {
           <TabsTrigger value="preview">Preview</TabsTrigger>
           <TabsTrigger value="history">History</TabsTrigger>
           <TabsTrigger value="ai-limits">AI limits</TabsTrigger>
+          <TabsTrigger value="ai-calling">AI calling</TabsTrigger>
           <TabsTrigger value="ai-plan">AI plan</TabsTrigger>
           <TabsTrigger value="storage-plan">Storage plan</TabsTrigger>
           <TabsTrigger value="content-library">Content Library</TabsTrigger>
@@ -177,6 +179,9 @@ export default function InstituteDetailPage() {
         </TabsContent>
         <TabsContent value="ai-limits" className="mt-4">
           <LimitsTab instituteId={id!} />
+        </TabsContent>
+        <TabsContent value="ai-calling" className="mt-4">
+          <AiCallingTab instituteId={id!} />
         </TabsContent>
         <TabsContent value="ai-plan" className="mt-4">
           <InstitutePlanTab instituteId={id!} instituteName={institute.name} />

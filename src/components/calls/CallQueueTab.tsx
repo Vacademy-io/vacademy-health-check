@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ToastStack, useToasts } from "@/components/shared/Toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -9,6 +11,7 @@ import {
 } from "@/components/ui/table";
 import { useQueueSnapshot, type QueueBox } from "@/services/ai-queue-api";
 import { useInstitutes } from "@/services/institutes-api";
+import { AiCallLimitsEditor } from "./AiCallLimitsEditor";
 import { DASH, ago, eta, num, phone, seconds, stamp } from "./format";
 
 const LIMITS = [25, 50, 100, 200];
@@ -68,6 +71,9 @@ function BoxRow({ box }: { box: QueueBox }) {
 export default function CallQueueTab() {
   const [limit, setLimit] = useState(50);
   const [instituteId, setInstituteId] = useState("");
+  /** The lane whose limits are open for editing. */
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
+  const { toasts, push, dismiss } = useToasts();
 
   const snap = useQueueSnapshot(limit, instituteId || undefined);
   const institutes = useInstitutes(0, 200, "");
@@ -125,7 +131,7 @@ export default function CallQueueTab() {
         </p>
       )}
 
-      {cap?.capacityEnabled === false && (
+      {cap?.concurrencyLimitBypassed === true && (
         <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
           <span className="font-medium">Capacity limits are switched off.</span> Nothing is throttling
           the queue — calls go out as fast as the boxes take them, and the estimates below assume a
@@ -150,7 +156,7 @@ export default function CallQueueTab() {
                 ["Queued", num(cap?.totalQueued)],
                 ["Lanes with work", num(cap?.lanesWithWork)],
                 ["Typical call", seconds(cap?.avgCallSeconds)],
-                ["Per-lane limit", num(cap?.dynamicLaneCapacity)],
+                ["Auto lane limit (Vacademy AI)", num(cap?.dynamicLaneCapacity)],
                 ["Held for live calls", num(cap?.reservedInteractiveSlots)],
                 ["Waiting listed", `${num(waiting.length)} of ${num(d?.waitingTotal)}`],
               ].map(([label, value]) => (
@@ -243,6 +249,7 @@ export default function CallQueueTab() {
                     <TableHead className="text-right">Drains in</TableHead>
                     <TableHead>Oldest wait</TableHead>
                     <TableHead>State</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -268,10 +275,18 @@ export default function CallQueueTab() {
                           <span className="text-xs text-muted-foreground">running</span>
                         )}
                       </TableCell>
+                      <TableCell className="text-right">
+                        {l.instituteId && (
+                          <Button size="sm" variant="outline"
+                                  onClick={() => setEditing({ id: l.instituteId!, name: l.instituteName ?? l.instituteId! })}>
+                            Limits
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                   {lanes.length === 0 && (
-                    <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                    <TableRow><TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
                       No lane has work.
                     </TableCell></TableRow>
                   )}
@@ -311,10 +326,19 @@ export default function CallQueueTab() {
           </Card>
 
           <p className="text-xs text-muted-foreground">
-            Snapshot generated {stamp(d?.generatedAt)}.
+            Snapshot generated {stamp(d?.generatedAt)}. An institute with nothing queued has no lane here —
+            change its limits from its page, AI calling tab.
           </p>
         </>
       )}
+
+      <Dialog open={!!editing} onOpenChange={(o) => { if (!o) setEditing(null); }}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle>{editing?.name} — AI call limits</DialogTitle></DialogHeader>
+          {editing && <AiCallLimitsEditor instituteId={editing.id} onSaved={(m) => push("success", m)} />}
+        </DialogContent>
+      </Dialog>
+      <ToastStack toasts={toasts} onDismiss={dismiss} />
     </div>
   );
 }
