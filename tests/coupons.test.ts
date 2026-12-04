@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  toWire,
   couponProblem,
   couponStatus,
   discountLabel,
@@ -61,4 +62,13 @@ test("bad coupons say why", () => {
   assert.match(couponProblem({ ...good, ends_at: good.starts_at }) ?? "", /end time/);
   assert.match(couponProblem({ ...good, max_redemptions: 0 }) ?? "", /cap/);
   assert.equal(couponProblem({ ...good, discount_type: "FLAT", discount_value: 5000 }), null);
+});
+
+test("toWire sends cleared fields in their empty form and leaves unsent fields out", () => {
+  assert.deepEqual(
+    toWire({ description: null, product_key: null, plan_keys: null, min_order_inr: null, max_redemptions: null }),
+    { description: "", product_key: "", plan_keys: [], min_order_inr: 0, max_redemptions: 0 },
+  );
+  assert.deepEqual(toWire({ active: false }), { active: false });
+  assert.deepEqual(toWire({ max_redemptions: 25, description: "Diwali" }), { max_redemptions: 25, description: "Diwali" });
 });

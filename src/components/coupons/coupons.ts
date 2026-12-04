@@ -113,3 +113,23 @@ export function couponProblem(c: CouponInput): string | null {
   if (end <= start) return "The end time must be after the start time.";
   return null;
 }
+
+/**
+ * The server keeps a field sent as null ("not given") on an update, so a cleared field goes out
+ * as its empty form instead: "" description or product, no plan keys, 0 minimum, 0 uses (= no cap).
+ */
+const CLEARED: Partial<Record<keyof CouponInput, unknown>> = {
+  description: "",
+  product_key: "",
+  plan_keys: [],
+  min_order_inr: 0,
+  max_redemptions: 0,
+};
+
+export function toWire(patch: Partial<CouponInput>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...patch };
+  for (const [key, empty] of Object.entries(CLEARED)) {
+    if (key in out && out[key] == null) out[key] = empty;
+  }
+  return out;
+}

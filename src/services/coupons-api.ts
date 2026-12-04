@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/axios";
 import { API_PREFIXES } from "@/lib/constants";
-import type { Coupon, CouponInput } from "@/components/coupons/coupons";
+import { toWire, type Coupon, type CouponInput } from "@/components/coupons/coupons";
 
 export type { Coupon, CouponInput } from "@/components/coupons/coupons";
 
@@ -22,7 +22,7 @@ export function useCreateCoupon() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (coupon: CouponInput) => {
-      const { data } = await api.post<Coupon>(BASE, coupon);
+      const { data } = await api.post<Coupon>(BASE, toWire(coupon));
       return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
@@ -34,7 +34,7 @@ export function useUpdateCoupon() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...patch }: Partial<CouponInput> & { id: string }) => {
-      const { data } = await api.put<Coupon>(`${BASE}/${encodeURIComponent(id)}`, patch);
+      const { data } = await api.put<Coupon>(`${BASE}/${encodeURIComponent(id)}`, toWire(patch));
       return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: QUERY_KEY }),
