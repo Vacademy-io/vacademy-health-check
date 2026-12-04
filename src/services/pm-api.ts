@@ -7,11 +7,11 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import api from "@/lib/axios";
 import { API_PREFIXES } from "@/lib/constants";
 import type { PmHistoryEntry, PmRecord, PmTaskState } from "@/lib/pm-record";
-import type { AccountCredits, AccountUsage, CallLite } from "@/lib/pm-view";
+import type { AccountCredits, AccountUsage, CallLite, PlatformContact } from "@/lib/pm-view";
 import { addDays } from "@/lib/pm-range";
 import { FEATURE_CATALOG } from "@/lib/pm-feature-catalog";
 import type { FeatureRowData } from "@/lib/pm-features";
-import { AI_TOOLS_SQL, FEATURE_KEYS, FEATURE_SQL, isReadOnlySql, PRODUCT_SQL, STAFF_SQL, type AiToolRow, type FeatureKey, type FeatureRow, type ReadOnlyDb, type StaffRow } from "@/lib/pm-insights";
+import { ADMIN_CONTACT_SQL, AI_TOOLS_SQL, FEATURE_KEYS, FEATURE_SQL, INSTITUTE_PHONE_SQL, isReadOnlySql, PRODUCT_SQL, STAFF_SQL, type AiToolRow, type FeatureKey, type FeatureRow, type ReadOnlyDb, type StaffRow } from "@/lib/pm-insights";
 import type { AIPaginatedResponse, CrossInstituteActiveUsersDTO, InstituteCreditItem, InstituteListItemDTO, InstituteUserDTO, SuperAdminPageResponse } from "@/types/api";
 
 const KEY = ["super-admin", "pm-view"] as const;
@@ -208,6 +208,31 @@ export function usePlatformProducts() {
   return useQuery({
     queryKey: [...KEY, "platform-products"],
     queryFn: async () => new Map((await readOnlyQuery<{ id: string; product: string }>("admin_core_service", PRODUCT_SQL)).map((r) => [String(r.id), String(r.product)])),
+    staleTime: 10 * 60_000,
+    retry: 1,
+  });
+}
+
+/**
+ * Phone numbers and the sign-up admin for every institute (read-only): the institute's own number,
+ * and the first admin's name, email and number. Self sign-up saves the form's phone on both.
+ */
+export function usePlatformContacts() {
+  return useQuery({
+    queryKey: [...KEY, "platform-contacts"],
+    queryFn: async () => {
+      const [phones, admins] = await Promise.all([
+        readOnlyQuery<{ id: string; phone: string }>("admin_core_service", INSTITUTE_PHONE_SQL),
+        readOnlyQuery<{ institute_id: string; full_name: string | null; email: string | null; phone: string | null }>("auth_service", ADMIN_CONTACT_SQL),
+      ]);
+      const out = new Map<string, PlatformContact>();
+      for (const a of admins) out.set(String(a.institute_id), { phone: "", adminName: a.full_name?.trim() ?? "", adminEmail: a.email?.trim() ?? "", adminPhone: a.phone?.trim() ?? "" });
+      for (const p of phones) {
+        const id = String(p.id);
+        out.set(id, { ...(out.get(id) ?? { adminName: "", adminEmail: "", adminPhone: "" }), phone: String(p.phone).trim() });
+      }
+      return out;
+    },
     staleTime: 10 * 60_000,
     retry: 1,
   });

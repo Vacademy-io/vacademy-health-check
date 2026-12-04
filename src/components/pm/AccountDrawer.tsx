@@ -64,6 +64,16 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Contacts the platform holds (institute email and phone, and the admin who signed up), used until the PM adds their own. */
+function platformContacts(a: AccountRow): PmContact[] {
+  const out: PmContact[] = [];
+  if (a.email || a.phone) out.push({ role: "Institute", name: "", email: a.email, phone: a.phone, birthday: "" });
+  if (a.adminName && a.adminEmail && a.adminEmail.toLowerCase() !== a.email.toLowerCase())
+    out.push({ role: "Signed up", name: a.adminName, email: a.adminEmail, phone: "", birthday: "" });
+  else if (a.adminName && out[0]) out[0] = { ...out[0], name: a.adminName, role: "Signed up" };
+  return out;
+}
+
 /** A read-only block of label / value pairs. */
 function Facts({ title, rows, action }: { title: string; rows: [string, ReactNode][]; action?: ReactNode }) {
   return (
@@ -153,7 +163,7 @@ export function AccountDrawer({ account, open, onOpenChange, pmConfigured }: Pro
 }
 
 const starting = (a: AccountRow): PmRecord =>
-  a.record ?? { ...emptyRecord(a.id, a.name), products: a.products, contacts: a.email ? [{ role: "Institute", name: "", email: a.email, phone: "", birthday: "" }] : [] };
+  a.record ?? { ...emptyRecord(a.id, a.name), products: a.products, contacts: platformContacts(a) };
 
 function DrawerBody({ account: a, pmConfigured, tab, setTab, onClose }: { account: AccountRow; pmConfigured: boolean; tab: DrawerTab; setTab: (t: DrawerTab) => void; onClose: () => void }) {
   const [r, setR] = useState<PmRecord>(() => starting(a));
@@ -236,11 +246,11 @@ function DrawerBody({ account: a, pmConfigured, tab, setTab, onClose }: { accoun
                   <Pencil className="mr-1 h-3.5 w-3.5" /> Add / edit contacts
                 </Button>
               </div>
-              {r.contacts.length === 0 && !a.email ? (
+              {r.contacts.length === 0 && platformContacts(a).length === 0 ? (
                 <p className="px-4 py-3 text-sm text-muted-foreground">No contact yet. Add one under Contacts & dates.</p>
               ) : (
                 <ul className="divide-y">
-                  {(r.contacts.length ? r.contacts : [{ role: "Institute", name: "", email: a.email, phone: "", birthday: "" }]).map((c, i) => (
+                  {(r.contacts.length ? r.contacts : platformContacts(a)).map((c, i) => (
                     <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm">
                       <div className="min-w-[12rem] flex-1">
                         <p className="font-medium">{c.name || c.email || c.phone}{c.role && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{c.role}</span>}</p>
@@ -274,6 +284,8 @@ function DrawerBody({ account: a, pmConfigured, tab, setTab, onClose }: { accoun
                 ["Registered", formatDay(a.createdAt)],
                 ["Type", a.instituteType || "—"],
                 ["Email", a.email || "—"],
+                ["Phone", a.phone || "—"],
+                ["Signed up by", [a.adminName, a.adminEmail].filter(Boolean).join(" · ") || "—"],
                 ["Subdomain", a.subdomain || "—"],
                 ["Location", [a.city, a.state].filter(Boolean).join(", ") || "—"],
               ]}

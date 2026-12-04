@@ -184,6 +184,8 @@ export interface AccountExtras {
   quoteProducts?: Map<string, string[]>;
   /** The product each institute signed up through (institutes.product on the platform). */
   platformProducts?: Map<string, string>;
+  /** Phone and sign-up admin per institute, from the platform database. */
+  contacts?: Map<string, PlatformContact>;
   /** AI calls in the last 30 days, per institute. */
   calls30?: Map<string, InstituteCalls>;
 }
@@ -209,10 +211,25 @@ export function trialStage(a: { paid: boolean; trial: TrialRow | null; usage: Ac
   return loggedIn ? "SETTING_UP" : "NOT_LOGGED_IN";
 }
 
+/** Contact details the platform holds for an institute (read-only). */
+export interface PlatformContact {
+  /** institutes.mobile_number */
+  phone: string;
+  /** The first admin: usually the person who signed up. */
+  adminName: string;
+  adminEmail: string;
+  adminPhone: string;
+}
+
 export interface AccountRow {
   id: string;
   name: string;
   email: string;
+  /** Phone: the institute's number, else the sign-up admin's. Empty when neither is known (or not loaded). */
+  phone: string;
+  /** The person who signed up (first admin), when known. */
+  adminName: string;
+  adminEmail: string;
   subdomain: string;
   city: string;
   state: string;
@@ -325,6 +342,9 @@ export function buildAccounts(
       id,
       name: base.name || record?.name || subscription?.institute_name || id,
       email: base.email ?? "",
+      phone: extras.contacts?.get(id)?.phone || extras.contacts?.get(id)?.adminPhone || "",
+      adminName: extras.contacts?.get(id)?.adminName ?? "",
+      adminEmail: extras.contacts?.get(id)?.adminEmail ?? "",
       subdomain: base.subdomain ?? "",
       city: base.city ?? "",
       state: base.state ?? "",
@@ -421,7 +441,7 @@ export function filterAccounts(rows: AccountRow[], filters: QuickFilter[], searc
   return rows.filter(
     (a) =>
       filters.every((f) => matchesQuick(a, f)) &&
-      (!q || [a.name, a.email, a.subdomain, a.city, a.id, a.record?.owner ?? "", a.record?.planName ?? ""].some((v) => v.toLowerCase().includes(q)))
+      (!q || [a.name, a.email, a.phone, a.adminName, a.adminEmail, a.subdomain, a.city, a.id, a.record?.owner ?? "", a.record?.planName ?? ""].some((v) => v.toLowerCase().includes(q)))
   );
 }
 
@@ -1144,9 +1164,23 @@ export function registerCsv(accounts: AccountRow[]): string {
 }
 
 /** Accounts export: platform columns (read-only) side by side with PM columns. */
+/** Trial accounts with how to reach them and where they are, for follow-up calls. */
+export function trialsCsv(accounts: AccountRow[]): string {
+  return toCsv(
+    ["Institute", "Institute ID", "Email", "Phone", "Signed up by", "Sign-up email", "Product", "Registered", "Trial start", "Trial end", "Days left", "Where they are", "Users logged in", "Last login", "Courses", "Students", "AI credits used", "AI credits left", "Last update", "Last update note", "Next check-in"],
+    accounts.map((a) => [
+      a.name, a.id, a.email, a.phone, a.adminName, a.adminEmail, a.products.map(productName).join(", "), a.createdAt.slice(0, 10),
+      a.trial?.startedAt?.slice(0, 10) ?? "", a.trial?.endsAt?.slice(0, 10) ?? "", a.trial?.daysLeft ?? "", a.trialStage ? TRIAL_STAGE_LABEL[a.trialStage] : "",
+      a.usage ? `${a.usage.loggedIn} of ${a.usage.users}` : "", a.usage?.lastLogin?.slice(0, 10) ?? "", a.courses, a.students,
+      a.credits ? Math.round(a.credits.used) : "", a.credits ? Math.round(a.credits.balance) : "",
+      a.record?.followUps[0]?.date ?? "", a.record?.followUps[0]?.note ?? "", a.record?.nextFollowUp ?? "",
+    ])
+  );
+}
+
 export function accountsCsv(accounts: AccountRow[]): string {
   const headers = [
-    "Institute ID", "Institute", "Email", "Subdomain", "City", "State", "Created", "Students", "Courses",
+    "Institute ID", "Institute", "Email", "Phone", "Signed up by", "Sign-up email", "Subdomain", "City", "State", "Created", "Students", "Courses",
     "Platform tag", "Platform plan", "Platform subscription status", "Platform MRR (₹)", "Paying (platform)", "Trial ends",
     "PM classification", "Owner", "Register plan", "Subscription type", "Start", "End", "Renewal", "Final price (₹)", "Monthly value (₹)",
     "Health", "Health label", "PM ≠ platform",
@@ -1154,7 +1188,7 @@ export function accountsCsv(accounts: AccountRow[]): string {
   return toCsv(
     headers,
     accounts.map((a) => [
-      a.id, a.name, a.email, a.subdomain, a.city, a.state, a.createdAt.slice(0, 10), a.students, a.courses,
+      a.id, a.name, a.email, a.phone, a.adminName, a.adminEmail, a.subdomain, a.city, a.state, a.createdAt.slice(0, 10), a.students, a.courses,
       a.platformTag ?? "", a.platformPlan ?? "", a.subscription?.status ?? "", Math.round(a.platformMrrMinor / 100), a.paid ? "yes" : "no", a.trial?.endsAt?.slice(0, 10) ?? "",
       a.pmClass ? PM_CLASS_LABEL[a.pmClass] : "", a.record?.owner ?? "", a.record?.planName ?? "", a.record?.subscriptionType ?? "", a.record?.startDate ?? "", a.record?.endDate ?? "", a.record?.renewalDate ?? "",
       a.record?.finalPrice ?? "", a.registerMonthly ?? "", a.health, a.healthLabel, a.mismatches.join("; "),

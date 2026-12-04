@@ -119,6 +119,15 @@ export const STAFF_SQL = `SELECT ur.institute_id,
  GROUP BY 1`;
 
 /** The product each institute signed up through; the platform defaults it to vacademy. */
+/** The phone number saved on each institute (self sign-up fills it from the form). */
+export const INSTITUTE_PHONE_SQL = `SELECT id, btrim(mobile_number) AS phone FROM institutes WHERE nullif(btrim(mobile_number), '') IS NOT NULL`;
+
+/** The first admin of each institute: the person who signed up, with their name, email and phone. */
+export const ADMIN_CONTACT_SQL = `SELECT DISTINCT ON (ur.institute_id) ur.institute_id, u.full_name, u.email, nullif(btrim(u.mobile_number), '') AS phone
+  FROM user_role ur JOIN users u ON u.id = ur.user_id JOIN roles r ON r.id = ur.role_id
+ WHERE r.role_name = 'ADMIN' AND ur.institute_id IS NOT NULL AND coalesce(ur.status, 'ACTIVE') <> 'DELETED'
+ ORDER BY ur.institute_id, u.created_at ASC NULLS LAST`;
+
 export const PRODUCT_SQL = `SELECT id, lower(coalesce(nullif(btrim(product), ''), 'vacademy')) AS product FROM institutes`;
 
 export const AI_TOOLS_SQL = `SELECT coalesce(request_type, 'unknown') AS request_type, count(*)::int AS requests, count(DISTINCT institute_id)::int AS institutes
