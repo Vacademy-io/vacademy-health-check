@@ -17,6 +17,7 @@ const ProductsPage = lazy(() => import("@/pages/ProductsPage"));
 const CouponsPage = lazy(() => import("@/pages/CouponsPage"));
 const ModelDefaultsPage = lazy(() => import("@/pages/ModelDefaultsPage"));
 const LlmKeysPage = lazy(() => import("@/pages/LlmKeysPage"));
+const InstituteAgentPage = lazy(() => import("@/pages/InstituteAgentPage"));
 const MeteringPage = lazy(() => import("@/pages/MeteringPage"));
 const StoragePage = lazy(() => import("@/pages/StoragePage"));
 const LimitsOverviewPage = lazy(() => import("@/pages/LimitsOverviewPage"));
@@ -82,6 +83,7 @@ function App() {
           <Route index element={<DashboardPage />} />
           <Route path="institutes" element={<InstitutesPage />} />
           <Route path="institutes/:id" element={<InstituteDetailPage />} />
+          <Route path="institute-agent" element={<InstituteAgentPage />} />
           <Route path="module-presets" element={<ModulePresetsPage />} />
           <Route path="credits" element={<CreditsPage />} />
           <Route path="pulse" element={<PulsePage />} />

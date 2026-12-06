@@ -40,6 +40,7 @@ import {
   TicketPercent,
   Plug,
   Compass,
+  Bot,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +54,7 @@ const navSections: Array<{
       { to: "/pm-view", label: "PM View", icon: Compass },
       { to: "/pulse", label: "Live Pulse", icon: Gauge },
       { to: "/institutes", label: "Institutes", icon: Building2 },
+      { to: "/institute-agent", label: "Institute agent", icon: Bot },
       { to: "/module-presets", label: "Module Presets", icon: Boxes },
       { to: "/credits", label: "Credits", icon: CreditCard },
       { to: "/activity", label: "Activity", icon: Activity },
