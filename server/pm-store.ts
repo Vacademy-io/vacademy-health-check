@@ -10,6 +10,7 @@
  *
  * Setup guide: docs/command-center/PM_STORE_SETUP.md
  */
+import { checkSignIn, SIGN_IN_UNAVAILABLE } from "./ga-report.ts";
 import { diffRecords, sanitizeRecord, type PmHistoryEntry, type PmRecord, type PmTaskState } from "../src/lib/pm-record.ts";
 
 export const PM_ROUTE_PREFIX = "/pm-api/v1";
@@ -212,7 +213,9 @@ export async function handlePmRequest(
 ): Promise<Response> {
   const auth = request.headers.get("Authorization") ?? "";
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!bearer || !(await verify(bearer, request.headers.get("clientId")))) return json(401, { message: "Sign in to the portal to use the PM View." });
+  const signIn = await checkSignIn(verify, bearer, request.headers.get("clientId"));
+  if (signIn === "denied") return json(401, { message: "Sign in to the portal to use the PM View." });
+  if (signIn === "unavailable") return json(503, { message: SIGN_IN_UNAVAILABLE });
 
   const url = new URL(request.url);
   const path = url.pathname.slice(PM_ROUTE_PREFIX.length).replace(/\/+$/, "") || "/";
