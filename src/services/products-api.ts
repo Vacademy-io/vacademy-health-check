@@ -192,6 +192,40 @@ export function useTestSignupAlert(productKey: string) {
   });
 }
 
+export function usePurchaseAlertTemplate(productKey: string) {
+  return useQuery({
+    queryKey: ["super-admin", "purchase-alert-template", productKey],
+    queryFn: async () => {
+      const { data } = await api.get<AlertTemplate>(`${productPath(productKey)}/purchase-alert-template`);
+      return data;
+    },
+    retry: false,
+  });
+}
+
+export function useRegisterPurchaseAlertTemplate(productKey: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: string) => {
+      const { data } = await api.post<AlertTemplate>(`${productPath(productKey)}/purchase-alert-template`, {
+        body,
+      });
+      return data;
+    },
+    onSuccess: (data) =>
+      qc.setQueryData(["super-admin", "purchase-alert-template", productKey], data),
+  });
+}
+
+export function useTestPurchaseAlert(productKey: string) {
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await api.post<AlertResult>(`${productPath(productKey)}/purchase-alert/test`);
+      return data;
+    },
+  });
+}
+
 export function useCreditPacks() {
   return useQuery({
     queryKey: PACKS_KEY,

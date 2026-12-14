@@ -172,7 +172,8 @@ function ProductCard({ product }: { product: ProductConfig }) {
           <TabsContent value="alerts" className="space-y-6">
             <section className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Who hears about each new sign-up. A failed alert never affects the sign-up.
+                Who hears about each new sign-up and each paid plan (new purchase, renewal or upgrade). The same
+                people get both. A failed alert never affects the sign-up or the payment.
               </p>
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Alert emails" hint="Comma-separated. Sent from this product's mail sender.">
@@ -197,13 +198,19 @@ function ProductCard({ product }: { product: ProductConfig }) {
                 >
                   <Input aria-label="WhatsApp Business Account id" {...text("whatsapp_waba_id")} />
                 </Field>
-                <Field label="Template name" hint="Empty uses product_signup_alert. Language: en.">
+                <Field label="Sign-up template name" hint="Empty uses product_signup_alert. Language: en. The purchase template is always product_purchase_alert.">
                   <Input aria-label="Template name" {...text("signup_alert_template")} />
                 </Field>
               </div>
               {saveRow}
             </section>
             <ProductAlertsSection
+              productKey={product.product_key}
+              hasWabaId={!!product.whatsapp_waba_id}
+              dirty={dirty}
+            />
+            <ProductAlertsSection
+              kind="purchase"
               productKey={product.product_key}
               hasWabaId={!!product.whatsapp_waba_id}
               dirty={dirty}

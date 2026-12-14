@@ -6,21 +6,51 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   useAlertTemplate,
+  usePurchaseAlertTemplate,
   useRegisterAlertTemplate,
+  useRegisterPurchaseAlertTemplate,
+  useTestPurchaseAlert,
   useTestSignupAlert,
   type AlertResult,
 } from "@/services/products-api";
 import { errorText } from "./errors";
 
-const VARIABLES = [
-  ["{{1}}", "Product"],
-  ["{{2}}", "Name"],
-  ["{{3}}", "Institute"],
-  ["{{4}}", "Email"],
-  ["{{5}}", "Phone"],
-  ["{{6}}", "Signed up with"],
-  ["{{7}}", "Trial ends"],
-];
+/** The two alerts differ only in their template, its variables and the hooks behind them. */
+const KINDS = {
+  signup: {
+    title: "Sign-up WhatsApp template",
+    testLabel: "Send test sign-up alert",
+    variables: [
+      ["{{1}}", "Product"],
+      ["{{2}}", "Name"],
+      ["{{3}}", "Institute"],
+      ["{{4}}", "Email"],
+      ["{{5}}", "Phone"],
+      ["{{6}}", "Signed up with"],
+      ["{{7}}", "Trial ends"],
+    ],
+    useTemplate: useAlertTemplate,
+    useRegister: useRegisterAlertTemplate,
+    useTest: useTestSignupAlert,
+  },
+  purchase: {
+    title: "Purchase WhatsApp template",
+    testLabel: "Send test purchase alert",
+    variables: [
+      ["{{1}}", "Product"],
+      ["{{2}}", "New purchase / Renewal / Upgrade"],
+      ["{{3}}", "Institute"],
+      ["{{4}}", "Email"],
+      ["{{5}}", "Phone"],
+      ["{{6}}", "Plan"],
+      ["{{7}}", "Amount paid"],
+      ["{{8}}", "Paid on"],
+    ],
+    useTemplate: usePurchaseAlertTemplate,
+    useRegister: useRegisterPurchaseAlertTemplate,
+    useTest: useTestPurchaseAlert,
+  },
+} as const;
 
 /** Meta may keep a registered template unusable: this is what can be sent, and what cannot. */
 const templateBadge = (status: string) => {
@@ -35,14 +65,17 @@ export function ProductAlertsSection({
   productKey,
   hasWabaId,
   dirty,
+  kind = "signup",
 }: {
   productKey: string;
   hasWabaId: boolean;
   dirty: boolean;
+  kind?: keyof typeof KINDS;
 }) {
-  const template = useAlertTemplate(productKey);
-  const register = useRegisterAlertTemplate(productKey);
-  const test = useTestSignupAlert(productKey);
+  const k = KINDS[kind];
+  const template = k.useTemplate(productKey);
+  const register = k.useRegister(productKey);
+  const test = k.useTest(productKey);
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AlertResult | null>(null);
@@ -70,7 +103,7 @@ export function ProductAlertsSection({
     <div className="space-y-4 rounded-lg border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="text-sm font-semibold">WhatsApp template</h4>
+          <h4 className="text-sm font-semibold">{k.title}</h4>
           <p className="text-xs text-muted-foreground">
             On the Vidyayatan Technologies account. Name: <code>{template.data?.name ?? "..."}</code>
           </p>
@@ -110,8 +143,8 @@ export function ProductAlertsSection({
           onChange={(e) => setBody(e.target.value)}
         />
         <p className="text-xs text-muted-foreground">
-          {VARIABLES.map(([key, label]) => `${key} ${label}`).join(" · ")}. All seven are needed: every product sends
-          them.
+          {k.variables.map(([key, label]) => `${key} ${label}`).join(" · ")}. All {k.variables.length} are needed: every
+          product sends them.
         </p>
       </div>
 
@@ -124,7 +157,7 @@ export function ProductAlertsSection({
         )}
         <Button variant="outline" onClick={sendTest} disabled={dirty || test.isPending}>
           {test.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
-          Send test alert
+          {k.testLabel}
         </Button>
         {dirty && <span className="text-xs text-muted-foreground">Save your changes first.</span>}
         {!dirty && !hasWabaId && !locked && (
@@ -138,7 +171,7 @@ export function ProductAlertsSection({
         </p>
       )}
       {result && (
-        <ul className="space-y-1 text-sm" aria-label="Test alert result">
+        <ul className="space-y-1 text-sm" aria-label={`${k.testLabel} result`}>
           {result.deliveries.length === 0 && (
             <li className="text-muted-foreground">No one is on the alert list yet.</li>
           )}
