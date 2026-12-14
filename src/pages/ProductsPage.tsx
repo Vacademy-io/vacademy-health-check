@@ -301,6 +301,7 @@ function ProductCard({ product }: { product: ProductConfig }) {
 /** Products sold under their own name: who their mail comes from, their trial and sign-up. */
 export default function ProductsPage() {
   const products = useProducts();
+  const [selected, setSelected] = useState("");
   return (
     <div className="space-y-6">
       <PageHeader title="Products" description="Sign-ups, trials, alerts and pricing for each product." />
@@ -316,7 +317,31 @@ export default function ProductsPage() {
       {products.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">No products are set up yet.</p>
       )}
-      {products.data?.map((product) => <ProductCard key={product.product_key} product={product} />)}
+      {products.data && products.data.length > 0 && (
+        <Tabs
+          value={products.data.some((p) => p.product_key === selected) ? selected : products.data[0].product_key}
+          onValueChange={setSelected}
+        >
+          <TabsList className="h-auto flex-wrap justify-start">
+            {products.data.map((product) => (
+              <TabsTrigger key={product.product_key} value={product.product_key}>
+                {product.display_name}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {/* Every card stays mounted so edits not yet saved survive a switch between products. */}
+          {products.data.map((product) => (
+            <TabsContent
+              key={product.product_key}
+              value={product.product_key}
+              forceMount
+              className="data-[state=inactive]:hidden"
+            >
+              <ProductCard product={product} />
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
     </div>
   );
 }
