@@ -116,3 +116,11 @@ test("a custom range is sent to GA as exact dates", () => {
   assert.deepEqual(reqs[0].dateRanges, [{ startDate: "2026-10-01", endDate: "2026-10-10" }]);
   assert.deepEqual(buildSourceRequests({ product: "vacademy", propertyId: "1" }, 10, { from: "2026-10-01", to: "2026-10-10" })[0].dateRanges, [{ startDate: "2026-10-01", endDate: "2026-10-10" }]);
 });
+
+test("sign-in check: a rejected token is 401, a backend that can't be asked is 503 (no sign-out)", async () => {
+  const req = () => new Request("http://x/ga-api/v1/report?days=30", { headers: { Authorization: "Bearer t" } });
+  const env = { GA_SERVICE_ACCOUNT_JSON: "", GA_PRODUCTS: "" };
+  assert.equal((await handleGaRequest(req(), env, async () => false)).status, 401);
+  assert.equal((await handleGaRequest(req(), env, async () => { throw new Error("timeout"); })).status, 503);
+  assert.equal((await handleGaRequest(req(), env, async () => true)).status, 200);
+});

@@ -39,7 +39,12 @@ api.interceptors.response.use(
       // 403 is NOT a blanket logout — the backend returns it for ordinary
       // permission errors. Only our proxy's own denial (identified by its
       // `reason` field) means this account is off the portal allowlist.
-      if (status === 401 || status === 511 || (status === 403 && isPortalDenial(error.response.data))) {
+      // The PM View's side routes (database read-only proxy, PM store, Google Analytics) answer 401
+      // when that one feature can't be used; it doesn't mean the session ended, so it must not sign
+      // the user out. Those screens show the error in place instead.
+      const url = String(error.config?.url ?? "");
+      const sideRoute = /^\/?(analytics-api|pm-api|ga-api)\//.test(url.replace(/^https?:\/\/[^/]+/, ""));
+      if (!sideRoute && (status === 401 || status === 511 || (status === 403 && isPortalDenial(error.response.data)))) {
         clearTokens();
         window.location.href = "/login";
       }

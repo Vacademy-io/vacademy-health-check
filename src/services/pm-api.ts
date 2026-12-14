@@ -183,14 +183,39 @@ export function useCallsSince(from: string, to?: string) {
 export const READ_ONLY_QUERY = "/analytics-api/query";
 type ReadDb = ReadOnlyDb;
 
+/**
+ * The proxy runs on a small standby with a tiny connection pool, so at most this many queries are
+ * in flight at once; the rest wait their turn instead of all queueing (and timing out) on the server.
+ */
+const MAX_PARALLEL_QUERIES = 4;
+let running = 0;
+const waiting: (() => void)[] = [];
+async function withQuerySlot<T>(run: () => Promise<T>): Promise<T> {
+  // A finished query hands its slot straight to the next waiter, so the limit is never exceeded.
+  if (running >= MAX_PARALLEL_QUERIES) await new Promise<void>((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    return await run();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+
 async function readOnlyQuery<Row>(db: ReadDb, sql: string): Promise<Row[]> {
   if (!isReadOnlySql(sql)) throw new Error("Refused: only a single SELECT may be sent");
-  try {
-    const { data } = await api.post<{ rows: Row[] }>(`${READ_ONLY_QUERY}`, { db, sql });
-    return data.rows ?? [];
-  } catch (e) {
-    throw new Error(apiReason(e));
-  }
+  return withQuerySlot(async () => {
+    try {
+      // 60 s: a few of these aggregate over large tables; the proxy stops them at 30 s anyway.
+      const { data } = await api.post<{ rows: Row[] }>(`${READ_ONLY_QUERY}`, { db, sql }, { timeout: 60_000 });
+      return data.rows ?? [];
+    } catch (e) {
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      if (status === 401) throw new Error("The database proxy didn't accept this login (it needs a super-admin account). Sign out and back in; if it persists, this account can't see platform usage data.");
+      throw new Error(apiReason(e));
+    }
+  });
 }
 
 export interface InstituteSignals {

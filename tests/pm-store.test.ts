@@ -77,3 +77,9 @@ test("mergeRecord ignores client-supplied audit fields", () => {
   assert.equal(r?.updatedBy, "pm_user");
   assert.equal(r?.updatedAt, "2026-11-21T00:00:00Z");
 });
+
+test("a backend that can't confirm the sign-in answers 503, not 401, so the app doesn't sign out", async () => {
+  const req = () => new Request(`${BASE}/records`, { headers: { Authorization: "Bearer t" } });
+  assert.equal((await handlePmRequest(req(), memoryStore(), async () => { throw new Error("timeout"); }, "x")).status, 503);
+  assert.equal((await handlePmRequest(req(), memoryStore(), async () => false, "x")).status, 401);
+});

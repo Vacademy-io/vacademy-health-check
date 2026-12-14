@@ -388,7 +388,9 @@ export async function handleGaRequest(request: Request, env: GaEnv, verify: (bea
   if (request.method !== "GET") return json(405, { message: "GET only" });
   const auth = request.headers.get("Authorization") ?? "";
   const bearer = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
-  if (!bearer || !(await verify(bearer, request.headers.get("clientId")))) return json(401, { message: "Sign in to the portal to see analytics." });
+  const signIn = await checkSignIn(verify, bearer, request.headers.get("clientId"));
+  if (signIn === "denied") return json(401, { message: "Sign in to the portal to see analytics." });
+  if (signIn === "unavailable") return json(503, { message: SIGN_IN_UNAVAILABLE });
   const url = new URL(request.url);
   try {
     return json(200, await gaReport(env, url.searchParams.get("days"), { fresh: url.searchParams.get("fresh") === "1", from: url.searchParams.get("from"), to: url.searchParams.get("to") }));
@@ -397,22 +399,62 @@ export async function handleGaRequest(request: Request, env: GaEnv, verify: (bea
   }
 }
 
-/** Token check against the backend: a cheap authenticated super-admin call, cached for 5 minutes. */
+/** Thrown when the backend can't be asked (timeout, outage): that is not a sign-in failure. */
+export class SignInCheckUnavailable extends Error {}
+
+export const SIGN_IN_UNAVAILABLE = "Couldn't confirm your sign-in with the backend just now (it's slow or down). Try again in a moment.";
+
+/**
+ * Runs `verify` and tells apart a rejected token ("denied", answered 401 so the app signs out)
+ * from a backend that couldn't be asked ("unavailable", answered 503 so the app does NOT sign out).
+ */
+export async function checkSignIn(
+  verify: (bearer: string, clientId: string | null) => Promise<boolean>,
+  bearer: string,
+  clientId: string | null
+): Promise<"ok" | "denied" | "unavailable"> {
+  if (!bearer) return "denied";
+  try {
+    return (await verify(bearer, clientId)) ? "ok" : "denied";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/**
+ * Token check against the backend, cached for 5 minutes. Uses a light super-admin call (one
+ * institute) with a 10 s limit. Concurrent checks of the same token share one backend call.
+ * Returns false only when the backend rejects the token (401 / 403); throws SignInCheckUnavailable
+ * when it can't be asked, so a slow backend never signs the PM out.
+ */
 const verified = new Map<string, number>();
+const inFlight = new Map<string, Promise<boolean>>();
 export async function verifyWithBackend(bearer: string, backendBase: string, clientId: string | null): Promise<boolean> {
   const now = Date.now();
   const until = verified.get(bearer);
   if (until && until > now) return true;
-  try {
+  const pending = inFlight.get(bearer);
+  if (pending) return pending;
+  const check = (async () => {
     const headers: Record<string, string> = { Authorization: `Bearer ${bearer}` };
     if (clientId) headers.clientId = clientId;
-    const res = await fetch(`${backendBase}/admin-core-service/super-admin/v1/dashboard`, { headers });
+    let res: Response;
+    try {
+      res = await fetch(`${backendBase}/admin-core-service/super-admin/v1/institutes?page=0&size=1`, { headers, signal: AbortSignal.timeout(10_000) });
+    } catch (e) {
+      throw new SignInCheckUnavailable(e instanceof Error ? e.message : String(e));
+    }
     if (res.ok) {
-      verified.set(bearer, now + 5 * 60 * 1000);
+      verified.set(bearer, Date.now() + 5 * 60 * 1000);
       return true;
     }
-  } catch {
-    /* treat as not verified */
+    if (res.status === 401 || res.status === 403) return false;
+    throw new SignInCheckUnavailable(`backend answered ${res.status}`);
+  })();
+  inFlight.set(bearer, check);
+  try {
+    return await check;
+  } finally {
+    inFlight.delete(bearer);
   }
-  return false;
 }
