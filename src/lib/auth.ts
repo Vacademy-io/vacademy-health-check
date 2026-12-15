@@ -81,37 +81,64 @@ export async function login(
   };
 }
 
-export async function refreshAccessToken(): Promise<string | null> {
-  const refreshToken = getToken("refreshToken");
-  if (!refreshToken) return null;
+export type RefreshOutcome = { token: string } | { denied: true } | { unavailable: true };
 
+let refreshInFlight: Promise<RefreshOutcome> | null = null;
+
+/**
+ * Renew the access token. Concurrent callers share one request, so a page firing many calls at
+ * once doesn't send many refreshes. Only a refusal (400/401/403, or no refresh token) is "denied"
+ * and clears the session; a network error or a server error (5xx, including the backend's 511
+ * catch-all) is "unavailable" and keeps the session, because it says nothing about the login.
+ */
+export function refreshSession(): Promise<RefreshOutcome> {
+  if (!refreshInFlight) {
+    refreshInFlight = doRefresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
+async function doRefresh(): Promise<RefreshOutcome> {
+  const refreshToken = getToken("refreshToken");
+  if (!refreshToken) {
+    clearTokens();
+    return { denied: true };
+  }
+  let res: Response;
   try {
-    const res = await fetch(AUTH_ENDPOINTS.REFRESH, {
+    res = await fetch(AUTH_ENDPOINTS.REFRESH, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-
-    if (!res.ok) {
-      clearTokens();
-      return null;
-    }
-
+  } catch {
+    return { unavailable: true };
+  }
+  if (res.status === 400 || res.status === 401 || res.status === 403) {
+    // The proxy validates the refresh token's subject against the allowlist, so a
+    // de-listed account lands here too.
+    clearTokens();
+    return { denied: true };
+  }
+  if (!res.ok) return { unavailable: true };
+  try {
     const data = await res.json();
     const newAccess = data.accessToken || data.access_token;
     const newRefresh = data.refreshToken || data.refresh_token;
-    // The proxy validates the refresh token's subject against the allowlist, so
-    // a non-ok response above has already covered a de-listed account.
-    if (!newAccess) {
-      clearTokens();
-      return null;
-    }
+    if (!newAccess) return { unavailable: true };
     setTokens(newAccess, newRefresh || refreshToken);
-    return newAccess;
+    return { token: newAccess };
   } catch {
-    clearTokens();
-    return null;
+    return { unavailable: true };
   }
+}
+
+/** Kept for callers that only want the token; null when it couldn't be renewed. */
+export async function refreshAccessToken(): Promise<string | null> {
+  const r = await refreshSession();
+  return "token" in r ? r.token : null;
 }
 
 export function logout() {
