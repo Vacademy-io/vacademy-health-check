@@ -105,8 +105,8 @@ export function useCreditsMap() {
       const first = await get(1);
       add(first);
       const pages = Math.min(first.total_pages ?? 1, 500);
-      for (let start = 2; start <= pages; start += 10) {
-        const batch = await Promise.all(Array.from({ length: Math.min(10, pages - start + 1) }, (_, i) => get(start + i)));
+      for (let start = 2; start <= pages; start += PAGE_BATCH) {
+        const batch = await Promise.all(Array.from({ length: Math.min(PAGE_BATCH, pages - start + 1) }, (_, i) => get(start + i)));
         batch.forEach(add);
       }
       return m;
@@ -123,9 +123,11 @@ export interface CallTotals {
   billed_inr: number;
 }
 
-/** Same page size as the Calls page; at most 200 pages (10,000 calls). */
-const CALL_PAGE = 50;
-const CALL_MAX_PAGES = 200;
+/** The calls API's largest page (it clamps to 200); at most 50 pages (10,000 calls). */
+const CALL_PAGE = 200;
+const CALL_MAX_PAGES = 50;
+/** Paged platform calls in flight at once. More than this overloads the backend, which then fails requests. */
+const PAGE_BATCH = 3;
 
 /**
  * Every AI call since `from` (YYYY-MM-DD), paged from the call log (read-only), plus the exact
@@ -155,8 +157,8 @@ export function useCallsSince(from: string, to?: string) {
       const total = first.total_elements ?? 0;
       const pages = Math.min(first.total_pages ?? 1, CALL_MAX_PAGES);
       const capped = (first.total_pages ?? 1) > CALL_MAX_PAGES;
-      for (let start = 1; start < pages; start += 10) {
-        const batch = await Promise.all(Array.from({ length: Math.min(10, pages - start) }, (_, i) => get(start + i)));
+      for (let start = 1; start < pages; start += PAGE_BATCH) {
+        const batch = await Promise.all(Array.from({ length: Math.min(PAGE_BATCH, pages - start) }, (_, i) => get(start + i)));
         batch.forEach(add);
       }
       let totals: CallTotals | null = null;
