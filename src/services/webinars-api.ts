@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import api from "@/lib/axios";
 import { API_PREFIXES } from "@/lib/constants";
 
@@ -81,4 +82,40 @@ export function useDeleteWebinar() {
     mutationFn: async (id: string) => api.delete(`${BASE}/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: KEY }),
   });
+}
+
+export type ScheduleCheck = "empty" | "checking" | "valid" | "invalid" | "unknown";
+
+/**
+ * Is this a real live-class SCHEDULE id? The webinar's one-click Join sends it to the join call,
+ * which looks it up in session_schedules, so a live-class SESSION id (the one in the public
+ * registration link's ?sessionId=) or any typo makes Join fail for every admin. The guest
+ * lookup is open (no login) and answers with the parent session id, or an error when no such
+ * schedule exists. Plain axios, not `api`: its 511 handler would sign the user out.
+ * A network failure or gateway error is "unknown", which must not block saving.
+ */
+export function useScheduleCheck(scheduleId: string): ScheduleCheck {
+  const id = scheduleId.trim();
+  const query = useQuery({
+    queryKey: ["webinar-schedule-check", id],
+    enabled: !!id && !/\s/.test(id),
+    retry: false,
+    staleTime: 60 * 1000,
+    queryFn: async (): Promise<"valid" | "invalid" | "unknown"> => {
+      try {
+        const { data } = await axios.get<{ sessionId?: string }>(
+          "/admin-core-service/live-session/guest/session-id-by-schedule-id",
+          { params: { scheduleId: id }, timeout: 10000 },
+        );
+        return data?.sessionId ? "valid" : "invalid";
+      } catch (error) {
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+        if (status && status >= 400 && ![502, 503, 504].includes(status)) return "invalid";
+        return "unknown";
+      }
+    },
+  });
+  if (!id) return "empty";
+  if (query.isPending) return "checking";
+  return query.data ?? "unknown";
 }
