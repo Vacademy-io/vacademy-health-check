@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { DialogFooter } from "@/components/ui/dialog";
 import { useUploadVideoToS3 } from "@/services/presign-upload";
-import { useCreateWebinar, useUpdateWebinar, type WebinarDto } from "@/services/webinars-api";
+import { useCreateWebinar, useScheduleCheck, useUpdateWebinar, type WebinarDto } from "@/services/webinars-api";
 import { errorMessage } from "@/lib/modules-catalog";
 
 const MINUTE = 60 * 1000;
@@ -83,7 +83,11 @@ export function WebinarForm({
   const joinOk = !joinUrl.trim() || isHttpUrl(joinUrl.trim());
   const recordingOk = !recordingUrl.trim() || isHttpUrl(recordingUrl.trim());
   const durationOk = Number.isFinite(duration) && duration >= 5 && duration <= 720;
-  const scheduleOk = !/\s/.test(liveScheduleId.trim());
+  const scheduleClean = !/\s/.test(liveScheduleId.trim());
+  const scheduleCheck = useScheduleCheck(scheduleClean ? liveScheduleId : "");
+  // Unchanged on an edit: an old webinar whose class is gone must still be editable.
+  const scheduleUnchanged = !!webinar && liveScheduleId.trim() === (webinar.liveScheduleId ?? "");
+  const scheduleOk = scheduleClean && (scheduleCheck !== "invalid" || scheduleUnchanged) && scheduleCheck !== "checking";
   const canSubmit =
     !!title.trim() && !!start && !Number.isNaN(start.getTime()) && durationOk && joinOk && recordingOk && scheduleOk;
   const saving = create.isPending || update.isPending || upload.isPending;
@@ -180,14 +184,25 @@ export function WebinarForm({
             onChange={(e) => setLiveScheduleId(e.target.value)}
             placeholder="Schedule id (UUID)"
           />
-          {scheduleOk ? (
+          {!scheduleClean ? (
+            <p className="text-xs text-destructive">Paste just the id, without spaces.</p>
+          ) : scheduleCheck === "invalid" ? (
+            <p className="text-xs text-destructive">
+              No live class schedule has this id, so Join would fail. A live class has a session id (the sessionId= in its
+              registration link) and a separate schedule id for each date. Paste the schedule id.
+              {scheduleUnchanged ? " (Saved as it is: this id was already on the webinar.)" : ""}
+            </p>
+          ) : scheduleCheck === "valid" ? (
+            <p className="text-xs text-green-700">Schedule found. Join will open this class.</p>
+          ) : scheduleCheck === "checking" ? (
+            <p className="text-xs text-muted-foreground">Checking the id…</p>
+          ) : (
             <p className="text-xs text-muted-foreground">
               The schedule of this webinar's live class in the institute that runs the webinars. Admins of PROD institutes then
               join it in one click from their dashboard, in their own name, and their attendance is recorded. Everyone else
               uses the join link above.
+              {scheduleCheck === "unknown" ? " (Could not check the id just now.)" : ""}
             </p>
-          ) : (
-            <p className="text-xs text-destructive">Paste just the id, without spaces.</p>
           )}
         </div>
 
