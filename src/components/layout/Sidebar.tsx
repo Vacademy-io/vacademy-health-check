@@ -41,6 +41,7 @@ import {
   Plug,
   Compass,
   Bot,
+  Footprints,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -93,7 +94,10 @@ const navSections: Array<{
   },
   {
     label: "Onboarding",
-    items: [{ to: "/onboarding", label: "Onboarding & Demos", icon: Rocket }],
+    items: [
+      { to: "/onboarding", label: "Onboarding & Demos", icon: Rocket },
+      { to: "/website-visitors", label: "Website visitors", icon: Footprints },
+    ],
   },
   {
     label: "Help",

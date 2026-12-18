@@ -17,6 +17,7 @@
  */
 import { GA_ROUTE, handleGaRequest, verifyWithBackend } from "../server/ga-report";
 import { PM_ROUTE_PREFIX, d1Store, handlePmRequest } from "../server/pm-store";
+import { SITE_INGEST_PATH, SITE_ROUTE_PREFIX, d1SiteStore, handleSiteIngest, handleSiteRead } from "../server/site-visitors";
 
 const LOGIN_PATH = "/auth-service/v1/login-root";
 const REFRESH_PATH = "/auth-service/v1/refresh-token";
@@ -98,6 +99,27 @@ export async function onRequest(context) {
     if (gate.denied) return gate.denied;
     const store = context.env && context.env.PM_DB ? d1Store(context.env.PM_DB) : null;
     return handlePmRequest(
+      context.request,
+      store,
+      (bearer, clientId) => verifyWithBackend(bearer, "https://backend-stage.vacademy.io", clientId),
+      gate.username
+    );
+  }
+
+  // Website visitors: what the vacademy.io homepage reports about each visit, kept in a D1 database
+  // (SITE_DB, or PM_DB when that is the only one bound). Nothing here is proxied to the platform.
+  // POST /site-api/v1/visits is PUBLIC (the homepage posts with no sign-in; the handler cleans and
+  // limits every call). Every other /site-api route is for portal users only, like the PM store.
+  if (path === SITE_ROUTE_PREFIX || path.startsWith(SITE_ROUTE_PREFIX + "/")) {
+    const db = context.env && (context.env.SITE_DB || context.env.PM_DB);
+    const store = db ? d1SiteStore(db) : null;
+    const method = context.request.method.toUpperCase();
+    if (path === SITE_INGEST_PATH && (method === "POST" || method === "OPTIONS")) {
+      return handleSiteIngest(context.request, store, { salt: context.env && context.env.SITE_VISITS_SALT, cf: context.request.cf });
+    }
+    const gate = portalUser(context);
+    if (gate.denied) return gate.denied;
+    return handleSiteRead(
       context.request,
       store,
       (bearer, clientId) => verifyWithBackend(bearer, "https://backend-stage.vacademy.io", clientId),
