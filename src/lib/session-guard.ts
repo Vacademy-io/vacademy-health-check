@@ -14,9 +14,9 @@ import { isPortalDenial } from "./portal-access.ts";
  */
 export type SessionVerdict = "signout" | "refresh" | "keep";
 
-/** The PM View's side routes answer for one feature; their errors never end the session. */
+/** Side routes (the PM View's, and the website visitors store) answer for one feature; their errors never end the session. */
 export function isSideRoute(url: string): boolean {
-  return /^\/?(analytics-api|pm-api|ga-api)\//.test(url.replace(/^https?:\/\/[^/]+/, ""));
+  return /^\/?(analytics-api|pm-api|ga-api|site-api)\//.test(url.replace(/^https?:\/\/[^/]+/, ""));
 }
 
 export function sessionVerdict(status: number, data: unknown, url: string): SessionVerdict {
