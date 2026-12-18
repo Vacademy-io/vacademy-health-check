@@ -8,6 +8,8 @@ import { SITE_STOPS, SITE_STOP_LABEL, isLead, sourceName, type VisitorDetail } f
 import { deviceName, durationText, num, placeText, stopsRead, whenText, whoText } from "@/lib/site-visitors-format";
 import { siteApiError, useDeleteSiteVisitor, useSiteVisitor } from "@/services/site-visitors-api";
 
+const PLAIN_EMAIL = /^[a-z0-9._+-]+@[a-z0-9.-]+$/i;
+
 /** One visitor's whole journey, with a way to delete the entry. */
 export function VisitorDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
   // Keep the last visitor on screen while the dialog fades out.
@@ -74,7 +76,8 @@ function Journey({ id, onClose }: { id: string; onClose: () => void }) {
               rows={[
                 ["Name", lead.name],
                 ["Phone", lead.phone && <a className="text-primary underline-offset-2 hover:underline" href={`tel:${lead.phone}`}>{lead.phone}</a>],
-                ["Email", lead.email && <a className="break-all text-primary underline-offset-2 hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a>],
+                // A visitor typed this. It is a link only when it is a plain address, so it cannot add a cc or a subject to the draft.
+                ["Email", lead.email && (PLAIN_EMAIL.test(lead.email) ? <a className="break-all text-primary underline-offset-2 hover:underline" href={`mailto:${lead.email}`}>{lead.email}</a> : <span className="break-all">{lead.email}</span>)],
                 ["Organisation", lead.organisation],
                 ["Left on", lead.where],
               ]}
