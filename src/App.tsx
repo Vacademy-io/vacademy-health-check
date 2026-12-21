@@ -45,6 +45,7 @@ const VimotionStatsPage = lazy(() => import("@/pages/VimotionStatsPage"));
 const OnboardingFormPage = lazy(() => import("@/pages/OnboardingFormPage"));
 const PlanBuilderPage = lazy(() => import("@/pages/PlanBuilderPage"));
 const OnboardingAdminPage = lazy(() => import("@/pages/OnboardingAdminPage"));
+const WebsiteVisitorsPage = lazy(() => import("@/pages/WebsiteVisitorsPage"));
 const BroadcastsPage = lazy(() => import("@/pages/BroadcastsPage"));
 const GuidesAdminPage = lazy(() => import("@/pages/GuidesAdminPage"));
 const RoadmapAdminPage = lazy(() => import("@/pages/RoadmapAdminPage"));
@@ -126,6 +127,7 @@ function App() {
           <Route path="vimotion/invite-codes" element={<VimotionInviteCodesPage />} />
           <Route path="vimotion/stats" element={<VimotionStatsPage />} />
           <Route path="onboarding" element={<OnboardingAdminPage />} />
+          <Route path="website-visitors" element={<WebsiteVisitorsPage />} />
           <Route path="pm-view" element={<PmViewPage />} />
           <Route path="command-center" element={<KeepQueryRedirect to="/pm-view" />} />
           <Route path="command-center/accounts" element={<Navigate to="/pm-view?tab=overview" replace />} />

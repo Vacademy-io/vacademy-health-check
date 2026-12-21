@@ -4,6 +4,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { GA_ROUTE, handleGaRequest, verifyWithBackend } from "./server/ga-report"
 import { PM_ROUTE_PREFIX, handlePmRequest, snapshotStore, type PmSnapshot } from "./server/pm-store"
+import { SITE_INGEST_PATH, SITE_ROUTE_PREFIX, handleSiteIngest, handleSiteRead, siteStore, type SiteStore } from "./server/site-visitors"
+import { sqliteSiteDb } from "./server/site-visitors-sqlite"
 
 const BACKEND = 'https://backend-stage.vacademy.io'
 
@@ -104,6 +106,48 @@ function pmDevRoute(): Plugin {
   }
 }
 
+/**
+ * Local `pnpm dev` stand-in for the website visitors routes. Saves to .pm-data/site-visitors.sqlite
+ * (git-ignored) with Node's built-in SQLite instead of D1, so the SQL is the same as production.
+ * The ingest is public here too; the read routes ask the backend to accept the sign-in, like the
+ * PM store. On a Node without `node:sqlite` the store reports "not connected".
+ */
+function siteDevRoute(env: Record<string, string>): Plugin {
+  const dir = path.resolve(__dirname, '.pm-data')
+  let opening: Promise<SiteStore | null> | null = null
+  const store = () =>
+    (opening ??= (async () => {
+      try {
+        mkdirSync(dir, { recursive: true })
+        return siteStore(await sqliteSiteDb(path.join(dir, 'site-visitors.sqlite')), 'sqlite')
+      } catch (e) {
+        console.warn(`[site-dev-route] no local visitor store: ${e instanceof Error ? e.message : e}`)
+        return null
+      }
+    })())
+  return {
+    name: 'site-dev-route',
+    configureServer(server) {
+      server.middlewares.use(SITE_ROUTE_PREFIX, async (req, res) => {
+        const headers = new Headers()
+        for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
+        const chunks: Buffer[] = []
+        for await (const c of req) chunks.push(c as Buffer)
+        const hasBody = req.method !== 'GET' && req.method !== 'HEAD' && chunks.length > 0
+        const url = `http://localhost${req.originalUrl ?? SITE_ROUTE_PREFIX}`
+        const request = new Request(url, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined })
+        const isIngest = new URL(url).pathname === SITE_INGEST_PATH && (req.method === 'POST' || req.method === 'OPTIONS')
+        const response = isIngest
+          ? await handleSiteIngest(request, await store(), { salt: env.SITE_VISITS_SALT })
+          : await handleSiteRead(request, await store(), (bearer, clientId) => verifyWithBackend(bearer, BACKEND, clientId), devUsername(headers.get('authorization') ?? ''))
+        res.statusCode = response.status
+        response.headers.forEach((v, k) => res.setHeader(k, v))
+        res.end(await response.text())
+      })
+    },
+  }
+}
+
 function devUsername(auth: string): string {
   try {
     const payload = auth.replace(/^bearer\s+/i, '').split('.')[1] ?? ''
@@ -118,7 +162,7 @@ function devUsername(auth: string): string {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
-    plugins: [react(), gaDevRoute(env), pmDevRoute()],
+    plugins: [react(), gaDevRoute(env), pmDevRoute(), siteDevRoute(env)],
     resolve: {
       alias: {
         "@": path.resolve(__dirname, "./src"),

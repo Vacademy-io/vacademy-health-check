@@ -28,7 +28,7 @@ test("revoked access and a portal allowlist denial sign out", () => {
 });
 
 test("the PM View's side routes never end the session", () => {
-  for (const url of ["/analytics-api/query", "/pm-api/v1/records", "/ga-api/v1/report", "analytics-api/query", "https://health.vacademy.io/pm-api/v1/records"]) {
+  for (const url of ["/analytics-api/query", "/pm-api/v1/records", "/ga-api/v1/report", "/site-api/v1/summary", "analytics-api/query", "https://health.vacademy.io/pm-api/v1/records"]) {
     assert.ok(isSideRoute(url), url);
     for (const status of [401, 403, 511]) assert.equal(sessionVerdict(status, { reason: "token_not_allowed", error: "ACCESS_REVOKED" }, url), "keep", `${status} ${url}`);
   }
