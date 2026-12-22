@@ -7,6 +7,7 @@ import {
   setTokens,
   getToken,
 } from "@/lib/auth";
+import type { SignInTokens } from "@/lib/sign-in-step";
 import type { DecodedToken } from "@/types/api";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -16,11 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(getCurrentUser());
   }, []);
 
-  const login = useCallback(async (username: string, password: string, instituteId: string) => {
-    // authLogin throws if the proxy rejects the account, so reaching this line
-    // means the allowlist already approved it (see @/lib/portal-access).
-    const tokens = await authLogin(username, password, instituteId);
-
+  const finishSignIn = useCallback(async (tokens: SignInTokens) => {
     setTokens(tokens.accessToken, tokens.refreshToken);
 
     // Small delay for cookie propagation
@@ -29,6 +26,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const currentUser = getCurrentUser();
     setUser(currentUser);
   }, []);
+
+  const login = useCallback(
+    async (username: string, password: string, instituteId: string) => {
+      // authLogin throws if the proxy rejects the account, so reaching this line
+      // means the allowlist already approved it (see @/lib/portal-access).
+      const answer = await authLogin(username, password, instituteId);
+      if ("challenge" in answer) return answer.challenge;
+      await finishSignIn(answer.tokens);
+      return null;
+    },
+    [finishSignIn]
+  );
 
   const logout = useCallback(() => {
     setUser(null);
@@ -39,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     isAuthenticated: !!user && !!getToken("accessToken"),
     login,
+    finishSignIn,
     logout,
   };
 

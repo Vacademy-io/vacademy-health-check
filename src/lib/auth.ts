@@ -2,6 +2,7 @@ import Cookies from "js-cookie";
 import { jwtDecode } from "jwt-decode";
 import { TOKEN_KEYS, AUTH_ENDPOINTS } from "./constants";
 import { portalDenialMessage } from "./portal-access";
+import { SIGN_IN_STEP_HEADERS, readSignInAnswer, type SignInAnswer } from "./sign-in-step";
 import type { DecodedToken } from "@/types/api";
 
 const COOKIE_OPTIONS: Cookies.CookieAttributes = {
@@ -56,10 +57,10 @@ export async function login(
   username: string,
   password: string,
   instituteId: string
-): Promise<{ accessToken: string; refreshToken: string }> {
+): Promise<SignInAnswer> {
   const res = await fetch(AUTH_ENDPOINTS.LOGIN, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...SIGN_IN_STEP_HEADERS },
     body: JSON.stringify({
       user_name: username,
       password,
@@ -74,11 +75,10 @@ export async function login(
     throw new Error(portalDenialMessage(await res.text()));
   }
 
-  const data = await res.json();
-  return {
-    accessToken: data.accessToken || data.access_token,
-    refreshToken: data.refreshToken || data.refresh_token,
-  };
+  // Tokens, or a request for the second step (a code) that LoginPage shows.
+  const answer = readSignInAnswer(await res.json());
+  if (!answer) throw new Error("Login failed");
+  return answer;
 }
 
 export type RefreshOutcome = { token: string } | { denied: true } | { unavailable: true };

@@ -17,6 +17,7 @@
  */
 import { GA_ROUTE, handleGaRequest, verifyWithBackend } from "../server/ga-report";
 import { PM_ROUTE_PREFIX, d1Store, handlePmRequest } from "../server/pm-store";
+import { STEP_VERIFY_PATH, stepAnswerIsForOutsider } from "../server/sign-in-step-guard";
 import { SITE_INGEST_PATH, SITE_ROUTE_PREFIX, d1SiteStore, handleSiteIngest, handleSiteRead } from "../server/site-visitors";
 
 const LOGIN_PATH = "/auth-service/v1/login-root";
@@ -217,6 +218,18 @@ export async function onRequest(context) {
 
     try {
         const response = await fetch(newRequest);
+        // The second sign-in step carries no username to check beforehand, so its answer is
+        // checked: only a listed account's tokens go back to the browser.
+        if (path === STEP_VERIFY_PATH) {
+          if (!configured) return denied("allowlist_not_configured");
+          const usernameOf = (token) => {
+            const claims = decodeJwtPayload(token);
+            return claims && (claims.username || claims.sub);
+          };
+          if (await stepAnswerIsForOutsider(response, usernameOf, (name) => allowed.has(name))) {
+            return denied("username_not_allowed");
+          }
+        }
         return response;
     } catch (e) {
         return new Response(`Proxy Error: ${e.message}`, { status: 500 });
